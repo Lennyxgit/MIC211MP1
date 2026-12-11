@@ -426,6 +426,7 @@ body{background:var(--surface)}
 .item{grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:baseline;padding-block:9px}
 .item .n{font-weight:400;font-size:13.5px}
 .item .t{font-size:13.5px;font-weight:500;color:var(--ink)}
+.item .t small.niv{display:block;font-size:11px;font-weight:400;opacity:.85}.item .t.orange,.v.orange{color:var(--warn)}
 .lhead{border-bottom:0}
 .cats>.lrow{margin-top:8px}
 .cats>.pick{display:flex;margin:8px 0 2px}
@@ -2243,7 +2244,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
     const CAL = Object.fromEntries(REF.profils.map(p => [p.id_profil, {w: COURTS.map(m => parseFloat(p[m])), label: p.description}]));
     const SEG = {cible: 'Gros producteur', regulier: 'Apport régulier', saisonnier: 'Apport saisonnier', exclu: 'Exclu'};
     const ST_LABEL = {confirmee: 'Adresse confirmée au registre', deduite: 'Adresse déduite du bâtiment le plus proche', registre: 'Adresse du registre officiel', conflit: 'Adresse à vérifier', a_verifier: 'Adresse à vérifier', zone: 'Zone sans adresse', attente: 'Adresse en cours de contrôle'};
-    const FIAB = {manuel: 'Tonnage vérifié à la main', base: 'Taille réelle (registre officiel)', declaree: 'Taille déclarée (OpenStreetMap ou Wikidata)', batiment: 'Taille estimée d\'après la surface du bâtiment (± 40 %), à confirmer par un appel', effectif: 'Taille d\'après l\'effectif SIRENE', ratio: 'Taille moyenne de la catégorie : à confirmer par un appel'};
+    const FIAB = {manuel: 'Tonnage confirmé (mesuré ou déclaré par le producteur)', base: 'Taille réelle (registre officiel)', declaree: 'Taille déclarée (OpenStreetMap ou Wikidata)', batiment: 'Taille estimée d\'après la surface du bâtiment (± 40 %), à confirmer par un appel', effectif: 'Taille d\'après l\'effectif SIRENE', ratio: 'Taille moyenne de la catégorie : à confirmer par un appel'};
     const h01 = REFS.hyps.H01;
     const DEF = {kmin: parseFloat(h01.ratio_bas_kg), kmax: parseFloat(h01.ratio_haut_kg), seuil: P.P01, capa: P.P02, recul: P.P18, today: P.P12};
     const CLE_REG = 'outil-reglages';
@@ -2333,7 +2334,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
 
     // ---- points
     const rayonPoint = o => { const r = o.inc ? 5.5 : Math.min(15, 2.5 + Math.sqrt(o.mid) * 1.6); return prioDe(o) === 3 ? Math.max(2.5, r * .7) : r; };
-    const tonTxt = o => o.inc ? 'à demander' : `${o.fiab === 'ratio' ? '≈ ' : ''}${fmt(o.mid)} t`;
+    const tonTxt = o => o.inc ? 'à demander' : (manuel[o.id] || o.tmin === o.tmax) ? `${fmt(o.mid)} t` : `${fmt(o.tmin)} à ${fmt(o.tmax)} t`;
     // Vert : taille plausible, vérifiée par un registre, une déclaration, le bâtiment, l'effectif ou la population. Rouge : taille moyenne ou inconnue, à vérifier
     // ---- explication simple des calculs
     const HY = Object.fromEntries(REF.hypotheses.map(h => [h.id_hypothese, h]));
@@ -2368,6 +2369,14 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
     })[id] || (h ? `${(h.indicateur_de_taille || 'taille').toLowerCase()} × ${r}` : ''); };
     const VERIFIE = o => !o.inc && (COLLECTE(o) || ['base', 'declaree', 'effectif', 'manuel'].includes(o.fiab));
     const BASE_COURTE = {base: 'taille réelle (registre)', declaree: 'taille déclarée', batiment: 'd\'après le bâtiment, à confirmer', effectif: 'd\'après l\'effectif déclaré', ratio: 'taille moyenne, à confirmer'};
+    // Niveau de preuve d'un tonnage : ce qui est sûr et ce qui ne l'est pas, en un coup d'œil
+    const NIVEAU = o => { const m = manuel[o.id];
+      if (m) return ['ok', m.type === 'pese' ? 'Mesuré' : 'Déclaré par le producteur'];
+      if (o.inc) return ['bad', 'À demander'];
+      if (VERIFIE(o) && HY[o.id_hypothese]?.niveau === 'vert') return ['ok', 'Estimé, sources officielles'];
+      if (VERIFIE(o)) return ['warn', 'Estimé, taille vérifiée'];
+      return ['bad', 'Estimé, taille supposée']; };
+    const COUL = {ok: 'vert', warn: 'orange', bad: 'rouge'};
     const markers = new Map();
     // Coordonnées publiques seulement, chacune avec sa source ; aucune n'est devinée
     const contactsDe = o => /^(coll|verts)\//.test(o.id) ? (meta.contactsCommunes?.[o.commune]?.contacts || []) : (o.contacts || []);
@@ -2385,7 +2394,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
     // Le calcul de chaque producteur, étape par étape, avec ce qui est sûr (vert) et ce qui est supposé (orange)
     function blocCalcul(o) {
       const h = HY[o.id_hypothese]; if (!h) return '';
-      if (o.fiab === 'manuel') return `<div class="calc"><p class="clab">D'où vient ce chiffre ?</p><p>${pill('ok', 'vérifié à la main')} ${esc(manuel[o.id]?.src || '')}</p></div>`;
+      if (o.fiab === 'manuel') return `<div class="calc"><p class="clab">D'où vient ce chiffre ?</p><p>${pill('ok', manuel[o.id]?.type === 'pese' ? 'mesuré' : 'déclaré par le producteur')} ${esc(manuel[o.id]?.src || '')}${manuel[o.id]?.date ? ', le ' + esc(manuel[o.id].date) : ''}</p></div>`;
       if (o.inc) return `<div class="calc"><p class="clab">Pourquoi on n'a pas de chiffre ?</p><p>${h.niveau === 'rouge' ? pill('bad', 'non sourcé') + ' ' : ''}${esc((o.notes.find(n => /non sourcé|demander|sans nom|inconnu|organisme|ESAT/i.test(n)) || 'Il manque la taille de l\'établissement.'))}</p><p class="cq">À demander : <b>combien de biodéchets par an</b> (ou au moins : ${esc((h.indicateur_de_taille || 'la taille').toLowerCase())}).</p></div>`;
       const ver = ['base', 'declaree', 'effectif'].includes(o.fiab), [cr, lr] = statutRatio(h);
       const srcs = sourcesDe(h.sources), gd = GD.has(o.cat);
@@ -2400,9 +2409,8 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
     function blocManuel(o) {
       if (/^verts\//.test(o.id)) return '';
       const m = manuel[o.id];
-      if (m) return `<div class="manu"><span class="manok">Vérifié à la main : ${fmt(m.t)} t/an</span><span class="st">${esc(m.src)}${m.date ? ', ' + esc(m.date) : ''}</span><button class="link" data-manu-del="${esc(o.id)}">Annuler</button></div>`;
-      if (VERIFIE(o)) return '';
-      return `<details class="manud"><summary>Vérifier à la main</summary><div class="manu"><input type="number" min="0" step="0.1" id="mt" placeholder="t/an" aria-label="Tonnage vérifié en t/an"><input class="ms" id="msrc" placeholder="Source (appel, visite, facture…)" aria-label="Source de la vérification"><button class="link" data-manu="${esc(o.id)}">Enregistrer</button></div></details>`;
+      if (m) return `<div class="manu"><span class="manok">Tonnage confirmé (${m.type === 'pese' ? 'mesuré' : 'déclaré par le producteur'}) : ${fmt(m.t)} t/an</span><span class="st">${esc(m.src)}${m.date ? ', ' + esc(m.date) : ''}</span><button class="link" data-manu-del="${esc(o.id)}">Annuler</button></div>`;
+      return `<details class="manud"><summary>Saisir le tonnage confirmé</summary><div class="manu"><select id="mtype" aria-label="Comment le tonnage est connu"><option value="declare">Déclaré par le producteur</option><option value="pese">Mesuré (pesée, facture)</option></select><input type="number" min="0" step="0.1" id="mt" placeholder="t/an" aria-label="Tonnage confirmé en t/an"><input class="ms" id="msrc" placeholder="Qui, comment (appel du 12/12, facture…)" aria-label="Source de la vérification"><button class="link" data-manu="${esc(o.id)}">Enregistrer</button></div></details>`;
     }
     function fichePopup(o) {
       const g = `https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lon}`;
@@ -2411,7 +2419,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
       const cur = suivi[o.id] || '';
       return `<div class="pp">
        <div><h3>${esc(o.name)}</h3><p class="c">${esc(o.cat)} · ${fmt(o.d)} km du site</p></div>
-       <div class="ton">${o.inc ? '<b>Tonnage à demander</b>' : `<b>${fmt(o.mid)}</b><span>t/an</span>`}<span class="prio"><span class="pd${p ? ' p' + p : ''}"></span>${p ? `Priorité ${p} · ${o.sc}` : 'Exclu'}</span></div>
+       <div class="ton">${o.inc ? '<b>Tonnage à demander</b>' : `<b>${tonTxt(o).replace(/ t$/, '')}</b><span>t/an</span>`} ${pill(...NIVEAU(o))}<span class="prio"><span class="pd${p ? ' p' + p : ''}"></span>${p ? `Priorité ${p} · ${o.sc}` : 'Exclu'}</span></div>
        ${blocCalcul(o)}
        ${o.addr ? `<p>${esc(o.addr)}</p>` : ''}
        ${blocContact(o)}
@@ -2681,7 +2689,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
       $('count').textContent = lieux; $('fokn').textContent = lieux;
       $('ctot').textContent = `${fmt0(current.reduce((a, o) => a + (o.mid || 0), 0))} t/an`;
       peindreFiltres();
-      $('list').innerHTML = current.length ? current.slice(0, 400).map(o => `<button class="item${o.d <= site.r ? '' : ' out'}" data-id="${esc(o.id)}"><span class="n">${esc(o.name)}</span><span class="t ${VERIFIE(o) ? 'vert' : 'rouge'}" title="${VERIFIE(o) ? 'Taille vérifiée' : 'Taille moyenne : à vérifier'}">${tonTxt(o)}</span></button>`).join('') + (current.length > 400 ? `<div class="empty">Les 400 premiers sont affichés. L'export Excel contient les ${current.length}.</div>` : '') : '<div class="empty">Aucun lieu ne correspond.</div>';
+      $('list').innerHTML = current.length ? current.slice(0, 400).map(o => `<button class="item${o.d <= site.r ? '' : ' out'}" data-id="${esc(o.id)}"><span class="n">${esc(o.name)}</span>${(([c, l]) => `<span class="t ${COUL[c]}" title="${esc(l)}">${tonTxt(o)}<small class="niv">${esc(l)}</small></span>`)(NIVEAU(o))}</button>`).join('') + (current.length > 400 ? `<div class="empty">Les 400 premiers sont affichés. L'export Excel contient les ${current.length}.</div>` : '') : '<div class="empty">Aucun lieu ne correspond.</div>';
     }
     function surligner(id) {
       document.querySelectorAll('.item.sel').forEach(e => e.classList.remove('sel'));
@@ -2701,7 +2709,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
     const apresManuel = id => { ecrire(CLE_MANU, manuel); appliquerRatios(); cote(); peindreCats(); dessinerPoints(); maj(); peindreMethode(); const o = DATA.find(x => x.id === id); if (o) aller(id); };
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-manu]'), d = e.target.closest('[data-manu-del]');
-      if (b) { const t = parseFloat(($('mt').value || '').replace(',', '.')), src = $('msrc').value.trim(); if (!(t >= 0) || !src) { $('msrc').placeholder = 'Tonnage et source obligatoires'; return; } manuel[b.dataset.manu] = {t, src, date: new Date().toLocaleDateString('fr-FR')}; apresManuel(b.dataset.manu); }
+      if (b) { const t = parseFloat(($('mt').value || '').replace(',', '.')), src = $('msrc').value.trim(); if (!(t >= 0) || !src) { $('msrc').placeholder = 'Tonnage et source obligatoires'; return; } manuel[b.dataset.manu] = {t, src, type: $('mtype').value, date: new Date().toLocaleDateString('fr-FR')}; apresManuel(b.dataset.manu); }
       if (d) { delete manuel[d.dataset.manuDel]; apresManuel(d.dataset.manuDel); }
     });
     document.addEventListener('change', e => {
@@ -2851,6 +2859,15 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
          <li><span class="k">× ${String(P.P28).replace('.', ',')}</span><span>Supermarchés, supérettes, stations-service : invendus emballés, seule la part déconditionnable est comptée (hypothèse de l'équipe).</span></li>
         </ul><p class="note">${loi}</p>
        </div></details>
+       <details class="acc" open><summary>Comparé au réel</summary><div>${(() => {
+         const conf = DATA.filter(o => manuel[o.id] && o._av && !o._av.inc && o._av.tmid > 0 && manuel[o.id].t > 0);
+         const ec = conf.map(o => Math.abs(o._av.tmid - manuel[o.id].t) / manuel[o.id].t), dans = conf.filter(o => manuel[o.id].t >= o._av.tmin && manuel[o.id].t <= o._av.tmax).length;
+         const moy = ec.length ? Math.round(ec.reduce((a, b) => a + b, 0) / ec.length * 100) : 0;
+         return `<ul>
+          <li><b>Producteurs trouvés</b> : à Differdange, 199 des 202 producteurs de la carte faite à la main sur le terrain sont retrouvés par l'outil (99 %).</li>
+          <li><b>Ménages</b> : Differdange a collecté 2 192 t de biodéchets en 2024 pour 31 415 habitants, soit 70 kg/hab ; Clervaux environ 54 kg/hab. L'outil prend 43 à 70 kg/hab (55 au centre) : les deux mesures sont dans la fourchette, mais le chiffre central sous-estime Differdange de 21 %.</li>
+          <li><b>Tonnage des producteurs</b> : ${conf.length ? `<b>${conf.length} tonnage${conf.length > 1 ? 's' : ''} confirmé${conf.length > 1 ? 's' : ''}</b> ici. L'estimation s'en écartait de ${moy} % en moyenne, et la fourchette contenait le vrai chiffre ${dans} fois sur ${conf.length}.` : 'pas encore comparé à des pesées. Chaque tonnage confirmé saisi dans une fiche s\'ajoute ici et mesure l\'écart réel de l\'outil.'}</li>
+         </ul><p class="note">Seuls des chiffres mesurés ou déclarés servent à cette comparaison ; aucun écart n'est supposé.</p>`; })()}</div></details>
        <details class="acc"><summary>Fiabilité des chiffres</summary><div>
         <p>Tonnage = taille × ratio. Les tailles viennent, par ordre de fiabilité, d'un chiffre réel (habitants, lits), de l'effectif SIRENE, ou d'une valeur moyenne de la catégorie.</p>
         <p class="note">Adresses : ${st('registre')} du registre officiel, ${st('confirmee')} confirmées, ${st('deduite')} déduites, ${adr} à vérifier. L'existence de l'établissement n'est pas contrôlée.${meta.retires ? ` ${meta.retires} fiches retirées : doublons (même établissement saisi plusieurs fois) ou établissements fermés.` : ''}</p>
