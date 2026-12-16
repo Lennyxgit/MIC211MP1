@@ -662,7 +662,7 @@ h1#ville{font-size:22px;font-weight:600}
       <div class="chips" data-for="fsuivi"><button data-v="all">Tous</button><button data-v="">À contacter</button><button data-v="contacte">Contactés</button><button data-v="interesse">Intéressés</button><button data-v="refus">Pas intéressés</button></div>
       <select id="fsuivi" hidden><option value="all">Tous</option><option value="">À contacter</option><option value="contacte">Contacté</option><option value="interesse">Intéressé</option><option value="refus">Pas intéressé</option></select>
      </div>
-     <label class="sw">Seulement dans le rayon<input type="checkbox" id="inonly" checked></label>
+     <label class="sw">Seulement dans le rayon<input type="checkbox" id="inonly"></label>
      <label class="sw">Afficher les lieux sans nom<input type="checkbox" id="fsans"></label>
      <div class="fsec">
       <div class="fhead"><span class="flab">Catégories</span><span class="factions"><button class="link" id="cat-all">Tout</button><button class="link" id="cat-none">Aucune</button><button class="link" id="cat-def">Par défaut</button></span></div>
@@ -2702,7 +2702,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
     function peindreFiltres() {
       document.querySelectorAll('.chips').forEach(ch => { const v = $(ch.dataset.for).value; ch.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); });
       const def = catsParDefaut(), catsModifiees = def.size !== state.cats.size || [...def].some(c => !state.cats.has(c));
-      const n = ($('sort').value !== 't') + ($('fsuivi').value !== 'all') + ($('ftonne').value !== '0') + !$('inonly').checked + $('fsans').checked + catsModifiees;
+      const n = ($('sort').value !== 't') + ($('fsuivi').value !== 'all') + ($('ftonne').value !== '0') + $('inonly').checked + $('fsans').checked + catsModifiees;
       $('fnb').textContent = n; $('fnb').hidden = !n;
     }
     const CHAMPS = ['kmin', 'kmax', 'seuil', 'capa', 'recul', 'today'];
