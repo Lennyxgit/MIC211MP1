@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MIC211MP1</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* Layout : une page de recherche, puis la carte plein écran et un panneau qui répond à « où installer, et qui appeler ». L'orange et la taille des points font ressortir les gros producteurs. */
 :root{
@@ -555,6 +556,18 @@ h1#ville{font-size:22px;font-weight:600}
 .hsec{font-size:12px;font-weight:600;color:var(--muted);margin:18px 0 4px}
 .htab th{font-size:11px;color:var(--muted);font-weight:500}
 .htab .st{opacity:1;color:var(--muted)}
+.hbtns{display:flex;gap:14px;align-items:baseline}
+
+/* === Design piste C (Tavalo + La Gata Perduda). Ancien design : app/ancien-design/ === */
+:root{--f-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+ --bg:#e9efdd;--surface:#e9efdd;--sunk:#dfe7cf;--ink:#1f2a22;--muted:#4f5a4b;--line:#c9d3b8;--accent:#1f2a22;--site:#1f2a22;
+ --map-bg:#151715;--road:#2b2e2b;--road-major:#3a3e3a;--wood:#1b201b;--indus:#1d1f1d;--rail:#2a2d2a;--border:#70746e;--rayon:18px}
+:root[data-theme="dark"]{--bg:#121312;--surface:#121312;--sunk:#1b1d1b;--ink:#e9efdd;--muted:#a3ab98;--line:#2a2e28;--accent:#e9efdd;--site:#e9efdd;--map-bg:#0c0d0c;--road:#232523;--road-major:#2f322f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121312;--surface:#121312;--sunk:#1b1d1b;--ink:#e9efdd;--muted:#a3ab98;--line:#2a2e28;--accent:#e9efdd;--site:#e9efdd;--map-bg:#0c0d0c;--road:#232523;--road-major:#2f322f}}
+.panel{border-left:0}
+.gname,.tab,.hsec h3,.clab{font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.06em;font-size:12px;font-weight:700}
+.tabs{gap:12px;flex-wrap:wrap;row-gap:8px}.tab{font-size:11px;letter-spacing:.04em}
+.panel{overflow-x:hidden}
 </style>
 </head>
 <body>
@@ -571,6 +584,7 @@ h1#ville{font-size:22px;font-weight:600}
   <div class="qopts"><label for="qrayon">Rayon autour d'une adresse ou d'un point</label><select id="qrayon"><option value="1">1 km</option><option value="2">2 km</option><option value="3" selected>3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select></div>
   
   <p class="erreur" id="qerr" hidden></p>
+  <button class="link theme-btn" type="button">Mode sombre</button>
   <div class="recents" id="recents" hidden style="display:none"></div>
  </div>
 </main>
@@ -590,7 +604,7 @@ h1#ville{font-size:22px;font-weight:600}
   <div class="legend" id="segs" role="group" aria-label="Afficher par priorité"></div>
  </div>
  <aside class="panel">
-  <header class="head"><div><h1 id="ville"></h1><p class="sousville" id="sousville"></p></div><button class="link" id="retour">Autre ville</button></header>
+  <header class="head"><div><h1 id="ville"></h1><p class="sousville" id="sousville"></p></div><div class="hbtns"><button class="link theme-btn" type="button">Mode sombre</button><button class="link" id="retour">Autre ville</button></div></header>
   <p class="etat" id="etat" hidden></p>
   <div class="tabs" role="tablist">
    <button class="tab" role="tab" id="t-site" aria-controls="p-site" aria-selected="true">Site</button>
@@ -3002,6 +3016,15 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
   // ---------------------------------------------------------------- démarrage
   const cible = cibleDepuisUrl();
   if (cible) initChargement(cible); else initAccueil();
+})();
+</script>
+<script>
+(function(){
+ var mq=matchMedia('(prefers-color-scheme: dark)');
+ function sombre(){var t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches}
+ function maj(){document.querySelectorAll('.theme-btn').forEach(function(b){b.textContent=sombre()?'Mode clair':'Mode sombre';b.setAttribute('aria-label',sombre()?'Passer en mode clair':'Passer en mode sombre')})}
+ document.querySelectorAll('.theme-btn').forEach(function(b){b.addEventListener('click',function(){var t=sombre()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}maj()})});
+ mq.addEventListener('change',maj);maj();
 })();
 </script>
 </body>
