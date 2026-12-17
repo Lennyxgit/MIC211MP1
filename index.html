@@ -2264,6 +2264,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
       const {osmTard, ...donnees} = res;
       lancer(donnees, osmTard, cle);
     } catch (e) {
+      montrer('chargement');
       $('chargeerr').textContent = e.message || 'L\'analyse a échoué. Réessayez dans quelques minutes.';
       $('chargeerr').hidden = false;
       $('chargetitre').textContent = 'Analyse interrompue';
@@ -2293,7 +2294,7 @@ const COMMUNES_LU = [{"nom":"Beaufort","id":569734,"wikidata":"Q18693153"},{"nom
     const params2 = () => ({...P, P01: H.seuil, P02: H.capa, P18: H.recul});
     const CLE_SUIVI = `outil-suivi-${meta.pays}-${meta.code || meta.osm}`;
     const suivi = lire(CLE_SUIVI, {});
-    const CLE_MANU = `outil-manuel-${meta.pays}-${meta.code || meta.osm || (meta.point || []).join(',')}`, manuel = lire(CLE_MANU, {});
+    const CLE_MANU = `outil-manuel-${meta.pays}-${meta.code || meta.osm || (meta.point ? meta.centre.map(x => x.toFixed(4)).join(',') : '')}`, manuel = lire(CLE_MANU, {});
     const SUIVI = {'': 'À contacter', contacte: 'Contacté', interesse: 'Intéressé', refus: 'Pas intéressé'};
     const COLLECTE = o => o.categorie_id === 'C01' || o.categorie_id === 'C02';
     const CATS_COLLECTE = () => [...new Set(DATA.filter(COLLECTE).map(o => o.cat))];
